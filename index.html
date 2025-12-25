@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>急救流程 - 心脏骤停</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2E86AB',
+                        danger: '#DC3545',
+                        success: '#28A745',
+                        warning: '#FFA726'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .pulse { animation: pulse 1.5s infinite; }
+            .chest-press { animation: chestPress 0.5s ease; }
+            .shadow-env { box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+            .check-complete { background-color: #28A745 !important; }
+        }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+        @keyframes chestPress { 0% { transform:scaleY(1); } 50% { transform:scaleY(0.9); } 100% { transform:scaleY(1); } }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+    <!-- 新导航栏 - 简化版，移除用户信息 -->
+    <header class="bg-primary text-white h-16 flex items-center justify-between px-6">
+        <!-- 左侧logo -->
+        <div class="flex items-center font-bold text-xl">
+            <i class="fa fa-medkit mr-3"></i>
+            急救指挥官
+        </div>
+        
+        <!-- 中间导航菜单 -->
+        <nav class="flex items-center space-x-8 absolute left-1/2 transform -translate-x-1/2">
+            <a href="#" class="text-white hover:text-gray-200 transition">首页</a>
+            <a href="#" class="text-white bg-white/20 px-3 py-1 rounded font-bold">场景选择</a>
+            <a href="#" class="text-white hover:text-gray-200 transition">知识库</a>
+            <a href="#" class="text-white hover:text-gray-200 transition">双人联机</a>
+            <a href="#" class="text-white hover:text-gray-200 transition">个人中心</a>
+        </nav>
+        
+        <!-- 右侧空白区域 -->
+        <div class="w-24"></div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex flex-1 overflow-hidden">
+        <!-- 左侧场景区 - 与导航栏一样的蓝色 -->
+        <section class="w-3/5 bg-primary relative" id="sceneArea">
+            <!-- 顶部状态栏 -->
+            <div class="absolute top-0 left-0 right-0 bg-primary/90 text-white py-2 px-4 flex justify-between items-center z-10">
+                <div class="font-bold text-lg">心脏骤停急救模拟</div>
+                
+                <div class="flex items-center space-x-4">
+                    <div id="step1" class="text-sm font-bold text-danger border-b-2 border-danger">环境评估</div>
+                    <i class="fa fa-angle-right"></i>
+                    <div id="step2" class="text-sm font-medium text-white/70">病情判断</div>
+                    <i class="fa fa-angle-right"></i>
+                    <div id="step3" class="text-sm font-medium text-white/70">急救操作</div>
+                </div>
+                
+                <div class="flex items-center space-x-2">
+                    <div class="bg-white/20 px-3 py-1 rounded text-sm">
+                        <i class="fa fa-clock-o mr-1"></i>
+                        <span id="timer">10:00</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 危险电线 -->
+            <div id="wire" class="absolute top-1/4 left-1/4 w-2 h-40 bg-gray-600 pulse cursor-pointer z-10 shadow-env">
+                <div class="absolute -top-2 -left-2 w-6 h-6 bg-yellow-400 rounded-full pulse"></div>
+                <div class="absolute bottom-0 left-1/2 -translate-x-1/2 text-white text-xs bg-danger/90 px-2 py-1 rounded">高压电线</div>
+            </div>
+            
+            <!-- 绝缘棒 -->
+            <div id="insulator" class="absolute top-1/4 right-1/4 w-4 h-52 bg-gray-300 cursor-move opacity-0 transition-opacity z-10 shadow-env">
+                <div class="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-5 bg-gray-500 rounded-t"></div>
+                <div class="absolute bottom-0 left-1/2 -translate-x-1/2 text-white text-xs bg-primary/90 px-2 py-1 rounded">绝缘棒</div>
+            </div>
+            
+            <!-- 患者模型 - 修复检查点位置 -->
+            <div id="patient" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-48 h-84 bg-white/95 rounded-xl shadow-2xl flex flex-col items-center z-20 border-2 border-blue-300">
+                <!-- 头部 -->
+                <div class="w-20 h-24 bg-pink-100 rounded-t-full mt-4 relative border border-pink-200">
+                    <!-- 面部特征 -->
+                    <div class="absolute top-1/3 left-1/4 w-2.5 h-2.5 bg-gray-600 rounded-full border border-gray-500"></div>
+                    <div class="absolute top-1/3 right-1/4 w-2.5 h-2.5 bg-gray-600 rounded-full border border-gray-500"></div>
+                    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 w-2 h-4 bg-pink-200 rounded-full"></div>
+                    <div class="absolute top-2/3 left-1/2 transform -translate-x-1/2 w-5 h-1 bg-pink-200 rounded-full"></div>
+                    
+                    <!-- 眼睑检查 -->
+                    <div id="eyelid" class="absolute -top-4 left-1/2 transform -translate-x-1/2 w-12 h-8 bg-warning/80 rounded cursor-pointer opacity-0 hover:bg-warning shadow-env transition-all z-30">
+                        <div class="absolute -top-6 left-1/2 -translate-x-1/2 text-white text-xs bg-warning/90 px-2 py-1 rounded whitespace-nowrap">眼睑检查</div>
+                    </div>
+                </div>
+                
+                <!-- 身体 -->
+                <div class="w-32 h-48 bg-blue-300 rounded-b-xl flex flex-col items-center border border-blue-400 relative" id="chest">
+                    <!-- 颈部 -->
+                    <div class="w-12 h-8 bg-blue-200 mt-1 rounded-t-full border border-blue-300"></div>
+                    
+                    <!-- 胸部轮廓 -->
+                    <div class="w-28 h-32 bg-blue-200 rounded-full mt-[-5px] relative border border-blue-300">
+                        <!-- 检查点 - 颈动脉（左上角） -->
+                        <div id="carotid" class="absolute top-8 left-[-18px] w-8 h-12 bg-danger/70 rounded cursor-pointer opacity-0 hover:bg-danger shadow-env transition-all z-30">
+                            <div class="absolute -left-24 top-1/2 -translate-y-1/2 text-white text-xs bg-danger/90 px-2 py-1 rounded whitespace-nowrap">颈动脉检查</div>
+                        </div>
+                        
+                        <!-- 检查点 - 胸部检查（右侧） -->
+                        <div id="chestCheck" class="absolute top-12 right-[-18px] w-8 h-12 bg-warning/80 rounded cursor-pointer opacity-0 hover:bg-warning shadow-env transition-all z-30">
+                            <div class="absolute -right-24 top-1/2 -translate-y-1/2 text-white text-xs bg-warning/90 px-2 py-1 rounded whitespace-nowrap">胸部检查</div>
+                        </div>
+                        
+                        <!-- CPR按压区（中央，第三步才显示） -->
+                        <div id="cprArea" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-24 h-28 bg-danger/70 rounded cursor-pointer opacity-0 hover:bg-danger shadow-env transition-all z-30">
+                            <div class="absolute -top-6 left-1/2 -translate-x-1/2 text-white text-xs bg-danger/90 px-2 py-1 rounded whitespace-nowrap">CPR按压区</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 腿部 -->
+                <div class="flex space-x-6 mt-2">
+                    <div class="w-12 h-24 bg-gray-700 rounded-b border border-gray-600"></div>
+                    <div class="w-12 h-24 bg-gray-700 rounded-b border border-gray-600"></div>
+                </div>
+            </div>
+            
+            <!-- AED设备 -->
+            <div id="aed" class="absolute bottom-1/4 right-1/4 w-24 h-32 bg-white rounded-xl shadow-2xl flex flex-col items-center justify-center p-2 opacity-0 transition-opacity z-10 border-2 border-gray-300">
+                <div class="w-12 h-12 bg-danger rounded-full flex items-center justify-center shadow-env">
+                    <span class="text-white font-bold text-sm">AED</span>
+                </div>
+                <div class="mt-2 text-xs text-center font-bold text-gray-800">自动除颤仪</div>
+            </div>
+            
+            <!-- 提示弹窗 -->
+            <div id="alert" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-xl shadow-2xl p-4 w-64 text-center z-40 opacity-0 transition-opacity border-2 border-gray-300">
+                <div id="alertIcon" class="text-2xl mx-auto mb-2"></div>
+                <div id="alertTitle" class="font-bold text-base mb-2 text-gray-800"></div>
+                <div id="alertDesc" class="text-sm text-gray-600"></div>
+                <button id="alertOk" class="mt-3 bg-primary text-white px-4 py-2 rounded text-sm hover:bg-primary/90 transition-colors font-bold">确认</button>
+            </div>
+        </section>
+
+        <!-- 右侧信息区 -->
+        <section class="w-2/5 bg-white border-l border-gray-300 flex flex-col">
+            <!-- 操作指引 -->
+            <div class="p-4 border-b border-gray-300 bg-blue-50">
+                <div class="font-bold text-primary text-lg mb-3 flex items-center">
+                    <i class="fa fa-list-ol mr-2"></i>操作指引
+                </div>
+                <div id="guide" class="text-base text-gray-700 text-base pl-3 border-l-3 border-primary leading-relaxed">
+                    1. 点击「环境评估」按钮<br>
+                    2. 用绝缘棒移除高压电线<br>
+                    3. 完成后进入下一步
+                </div>
+            </div>
+            
+            <!-- 监测数据 -->
+            <div id="monitor" class="p-4 border-b border-gray-300 flex-1 overflow-y-auto opacity-0 transition-opacity bg-blue-50">
+                <div class="font-bold text-primary text-lg mb-4 flex items-center">
+                    <i class="fa fa-heartbeat mr-2"></i>CPR监测
+                </div>
+                
+                <!-- 按压深度 -->
+                <div class="mb-4">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span class="font-medium">按压深度</span>
+                        <span id="depth" class="font-bold text-base">0 cm</span>
+                    </div>
+                    <div class="w-full h-7 bg-gray-200 rounded-full overflow-hidden relative">
+                        <div class="absolute left-0 top-0 h-full w-[62.5%] bg-danger/30"></div>
+                        <div class="absolute left-[62.5%] top-0 h-full w-[12.5%] bg-success/60"></div>
+                        <div class="absolute left-[75%] top-0 h-full w-[25%] bg-danger/30"></div>
+                        <div id="depthBar" class="absolute top-0 h-full w-1.5 bg-primary transition-all" style="left:0%"></div>
+                    </div>
+                    <div class="flex justify-between text-sm text-gray-600 mt-1">
+                        <span>0cm</span>
+                        <span class="font-bold">5-6cm</span>
+                        <span>8cm</span>
+                    </div>
+                </div>
+                
+                <!-- 按压频率 -->
+                <div class="mb-4">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span class="font-medium">按压频率</span>
+                        <span id="rate" class="font-bold text-base">0 次/分</span>
+                    </div>
+                    <div class="w-full h-7 bg-gray-200 rounded-full overflow-hidden relative">
+                        <div class="absolute left-0 top-0 h-full w-[50%] bg-danger/30"></div>
+                        <div class="absolute left-[50%] top-0 h-full w-[10%] bg-success/60"></div>
+                        <div class="absolute left-[60%] top-0 h-full w-[40%] bg-danger/30"></div>
+                        <div id="rateBar" class="absolute top-0 h-full w-1.5 bg-primary transition-all" style="left:0%"></div>
+                    </div>
+                    <div class="flex justify-between text-sm text-gray-600 mt-1">
+                        <span>0</span>
+                        <span class="font-bold">100-120</span>
+                        <span>200</span>
+                    </div>
+                </div>
+                
+                <!-- AED倒计时 -->
+                <div id="aedTimer" class="opacity-0 transition-opacity">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span class="font-medium">AED到达</span>
+                        <span id="aedTime" class="font-bold text-base">30秒</span>
+                    </div>
+                    <div class="w-full h-4 bg-gray-200 rounded-full overflow-hidden">
+                        <div id="aedBar" class="h-full bg-primary transition-all" style="width:100%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 得分与按钮 -->
+            <div class="p-4 border-t border-gray-300 bg-blue-50">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-base font-medium">当前得分</span>
+                    <span id="score" class="font-bold text-2xl text-primary">0 分</span>
+                </div>
+                <div class="w-full h-3 bg-gray-200 rounded-full mb-4">
+                    <div id="scoreBar" class="h-full bg-primary transition-all" style="width:0%"></div>
+                </div>
+                
+                <div class="flex justify-between">
+                    <button id="checkEnv" class="bg-primary text-white px-4 py-2.5 rounded text-base hover:bg-primary/90 transition-colors shadow-lg font-bold">
+                        <i class="fa fa-search mr-2"></i>环境评估
+                    </button>
+                    <button id="nextStep" class="bg-gray-400 text-white px-4 py-2.5 rounded text-base cursor-not-allowed shadow-lg font-bold" disabled>
+                        下一步 <i class="fa fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // 重置状态
+        localStorage.removeItem('firstAidState');
+        
+        // 初始状态设置
+        let state = {
+            step: 1,
+            score: 0,
+            timer: 600,
+            cprCount: 0,
+            aedArrived: false,
+            aedTimer: 30,
+            wireRemoved: false,
+            checks: {
+                carotid: false,
+                eyelid: false,
+                chestCheck: false
+            }
+        };
+
+        // DOM元素
+        const el = {
+            steps: [document.getElementById('step1'), document.getElementById('step2'), document.getElementById('step3')],
+            guide: document.getElementById('guide'),
+            timer: document.getElementById('timer'),
+            wire: document.getElementById('wire'),
+            insulator: document.getElementById('insulator'),
+            patient: document.getElementById('patient'),
+            chest: document.getElementById('chest'),
+            carotid: document.getElementById('carotid'),
+            eyelid: document.getElementById('eyelid'),
+            chestCheck: document.getElementById('chestCheck'),
+            cprArea: document.getElementById('cprArea'),
+            aed: document.getElementById('aed'),
+            monitor: document.getElementById('monitor'),
+            depth: document.getElementById('depth'),
+            depthBar: document.getElementById('depthBar'),
+            rate: document.getElementById('rate'),
+            rateBar: document.getElementById('rateBar'),
+            aedTimer: document.getElementById('aedTimer'),
+            aedTime: document.getElementById('aedTime'),
+            aedBar: document.getElementById('aedBar'),
+            checkEnv: document.getElementById('checkEnv'),
+            nextStep: document.getElementById('nextStep'),
+            score: document.getElementById('score'),
+            scoreBar: document.getElementById('scoreBar'),
+            alert: document.getElementById('alert'),
+            alertIcon: document.getElementById('alertIcon'),
+            alertTitle: document.getElementById('alertTitle'),
+            alertDesc: document.getElementById('alertDesc'),
+            alertOk: document.getElementById('alertOk')
+        };
+
+        // 保存状态
+        const saveState = () => {
+            localStorage.setItem('firstAidState', JSON.stringify(state));
+        };
+
+        // 工具函数
+        const utils = {
+            showAlert: (type, title, desc) => {
+                console.log('显示弹窗:', title, desc);
+                el.alertTitle.textContent = title;
+                el.alertDesc.textContent = desc;
+                el.alertIcon.className = `fa ${type === 'success' ? 'fa-check-circle text-success' : 'fa-info-circle text-primary'} text-2xl mx-auto mb-2`;
+                el.alert.style.opacity = '1';
+            },
+            
+            hideAlert: () => {
+                el.alert.style.opacity = '0';
+            },
+            
+            updateScore: (points, reason) => {
+                console.log('更新分数:', points, reason);
+                state.score = Math.max(0, Math.min(100, state.score + points));
+                el.score.textContent = `${state.score} 分`;
+                el.scoreBar.style.width = `${state.score}%`;
+                saveState();
+            },
+            
+            switchStep: (newStep) => {
+                console.log('切换步骤:', newStep);
+                if (newStep > state.step + 1) return;
+                
+                state.step = newStep;
+                
+                el.steps.forEach((step, i) => {
+                    const stepNum = i + 1;
+                    if (stepNum === newStep) {
+                        step.className = 'text-sm font-bold text-danger border-b-2 border-danger';
+                    } else if (stepNum < newStep) {
+                        step.className = 'text-sm font-bold text-success';
+                    } else {
+                        step.className = 'text-sm font-medium text-white/70';
+                    }
+                });
+                
+                switch(newStep) {
+                    case 1:
+                        el.guide.innerHTML = "1. 点击「环境评估」按钮<br>2. 用绝缘棒移除高压电线<br>3. 完成后进入下一步";
+                        el.carotid.style.opacity = '0';
+                        el.eyelid.style.opacity = '0';
+                        el.chestCheck.style.opacity = '0';
+                        el.cprArea.style.opacity = '0';
+                        break;
+                    case 2:
+                        el.guide.innerHTML = "1. 检查颈动脉搏动（左侧颈部）<br>2. 检查眼睑反应（头部上方）<br>3. 检查胸部呼吸（右侧胸部）<br>4. 完成后进入CPR";
+                        el.carotid.style.opacity = '1';
+                        el.eyelid.style.opacity = '1';
+                        el.chestCheck.style.opacity = '1';
+                        el.cprArea.style.opacity = '0';
+                        utils.updateScore(15, '完成环境评估');
+                        break;
+                    case 3:
+                        el.guide.innerHTML = "1. 按压胸部CPR区（深度5-6cm）<br>2. 保持频率100-120次/分<br>3. AED到达后点击使用";
+                        el.carotid.style.opacity = '0';
+                        el.eyelid.style.opacity = '0';
+                        el.chestCheck.style.opacity = '0';
+                        el.cprArea.style.opacity = '1';
+                        el.monitor.style.opacity = '1';
+                        el.aedTimer.style.opacity = '1';
+                        utils.startAedTimer();
+                        utils.startCprMonitor();
+                        utils.updateScore(20, '完成病情判断');
+                        break;
+                }
+                saveState();
+            },
+            
+            checkComplete: () => {
+                const complete = state.step === 1 ? state.wireRemoved : 
+                               state.step === 2 ? state.checks.carotid && state.checks.eyelid && state.checks.chestCheck :
+                               state.cprCount >= 10 && state.aedArrived;
+                console.log('检查完成状态:', complete, state);
+                return complete;
+            },
+            
+            startAedTimer: () => {
+                if (state.aedArrived) return;
+                
+                const interval = setInterval(() => {
+                    state.aedTimer--;
+                    el.aedTime.textContent = `${state.aedTimer}秒`;
+                    el.aedBar.style.width = `${(state.aedTimer/30)*100}%`;
+                    
+                    if (state.aedTimer <= 0) {
+                        clearInterval(interval);
+                        state.aedArrived = true;
+                        el.aed.style.opacity = '1';
+                        utils.showAlert('success', 'AED已到达', '点击AED设备进行除颤操作');
+                        utils.updateScore(10, 'AED到达');
+                        saveState();
+                    }
+                }, 1000);
+            },
+            
+            startCprMonitor: () => {
+                console.log('开始CPR监测...');
+                let presses = [];
+                
+                // 更新频率显示
+                setInterval(() => {
+                    const now = Date.now();
+                    presses = presses.filter(t => now - t < 60000);
+                    const rate = presses.length;
+                    
+                    el.rate.textContent = `${rate} 次/分`;
+                    el.rateBar.style.left = `${Math.min(rate/2, 100)}%`;
+                    el.rate.style.color = rate >= 100 && rate <= 120 ? '#28A745' : '#DC3545';
+                }, 1000);
+                
+                // 修复CPR按压事件监听
+                const handleCprClick = (e) => {
+                    console.log('CPR按压区点击事件触发', state.step);
+                    e.stopPropagation();
+                    e.preventDefault();
+                    
+                    if (state.step !== 3) {
+                        console.log('不在第三步，无法进行CPR');
+                        return;
+                    }
+                    
+                    console.log('开始CPR按压...');
+                    presses.push(Date.now());
+                    state.cprCount++;
+                    
+                    const depth = Math.floor(Math.random() * 5) + 3;
+                    el.depth.textContent = `${depth} cm`;
+                    el.depthBar.style.left = `${(depth/8)*100}%`;
+                    el.depth.style.color = depth >=5 && depth <=6 ? '#28A745' : '#DC3545';
+                    
+                    el.chest.classList.add('chest-press');
+                    setTimeout(() => el.chest.classList.remove('chest-press'), 500);
+                    
+                    const points = depth >=5 && depth <=6 ? 2 : -1;
+                    utils.updateScore(points, `CPR按压${depth}cm`);
+                    
+                    console.log(`CPR按压完成: 深度${depth}cm, 累计${state.cprCount}次`);
+                    
+                    if (state.cprCount >= 10 && state.aedArrived) {
+                        utils.updateScore(20, '完成急救');
+                        utils.showAlert('success', '急救成功', `最终得分: ${state.score}分，已掌握心脏骤停急救核心技能`);
+                    }
+                    saveState();
+                };
+                
+                // 添加事件监听器
+                el.cprArea.addEventListener('click', handleCprClick);
+                console.log('CPR按压区事件监听器已添加');
+                
+                // 返回清除函数，如果需要的话
+                return () => {
+                    el.cprArea.removeEventListener('click', handleCprClick);
+                };
+            },
+            
+            initDrag: () => {
+                let dragging = false, offsetX, offsetY;
+                
+                el.insulator.addEventListener('mousedown', e => {
+                    if (state.step !== 1 || state.wireRemoved) return;
+                    dragging = true;
+                    const rect = el.insulator.getBoundingClientRect();
+                    offsetX = e.clientX - rect.left;
+                    offsetY = e.clientY - rect.top;
+                });
+                
+                document.addEventListener('mousemove', e => {
+                    if (!dragging) return;
+                    const scene = document.querySelector('.w-3\\/5').getBoundingClientRect();
+                    el.insulator.style.left = `${e.clientX - scene.left - offsetX}px`;
+                    el.insulator.style.top = `${e.clientY - scene.top - offsetY}px`;
+                    el.insulator.style.bottom = 'auto';
+                    el.insulator.style.right = 'auto';
+                });
+                
+                document.addEventListener('mouseup', () => {
+                    if (!dragging) return;
+                    dragging = false;
+                    
+                    const wireRect = el.wire.getBoundingClientRect();
+                    const insRect = el.insulator.getBoundingClientRect();
+                    const collided = !(
+                        wireRect.right < insRect.left || wireRect.left > insRect.right ||
+                        wireRect.bottom < insRect.top || wireRect.top > insRect.bottom
+                    );
+                    
+                    if (collided) {
+                        el.wire.style.opacity = '0';
+                        el.insulator.style.opacity = '0';
+                        state.wireRemoved = true;
+                        utils.showAlert('success', '环境安全', '已成功移除高压电线，可进入病情判断');
+                        utils.updateScore(20, '排除危险因素');
+                        el.nextStep.disabled = false;
+                        el.nextStep.className = 'bg-primary text-white px-4 py-2.5 rounded text-base hover:bg-primary/90 transition-colors shadow-lg font-bold';
+                        saveState();
+                    }
+                });
+            }
+        };
+
+        // 事件监听
+        const initEvents = () => {
+            console.log('初始化事件监听...');
+            
+            el.checkEnv.addEventListener('click', () => {
+                console.log('环境评估按钮点击');
+                if (state.step === 1) {
+                    el.insulator.style.opacity = '1';
+                    utils.showAlert('info', '发现危险', '场景中存在高压电线，请使用右侧绝缘棒移除');
+                    utils.updateScore(5, '开始环境评估');
+                }
+            });
+            
+            el.nextStep.addEventListener('click', () => {
+                console.log('下一步按钮点击，当前状态:', state);
+                if (state.step < 3 && utils.checkComplete()) {
+                    utils.switchStep(state.step + 1);
+                    el.nextStep.disabled = true;
+                    el.nextStep.className = 'bg-gray-400 text-white px-4 py-2.5 rounded text-base cursor-not-allowed shadow-lg font-bold';
+                }
+            });
+            
+            el.carotid.addEventListener('click', (e) => {
+                console.log('颈动脉点击事件触发');
+                e.stopPropagation();
+                if (state.step === 2 && !state.checks.carotid) {
+                    console.log('颈动脉检查成功');
+                    state.checks.carotid = true;
+                    el.carotid.style.backgroundColor = '#28A745';
+                    utils.updateScore(5, '颈动脉检查完成（无搏动）');
+                    utils.showAlert('info', '颈动脉检查', '无颈动脉搏动，确认心脏骤停');
+                    el.nextStep.disabled = !utils.checkComplete();
+                    saveState();
+                }
+            });
+            
+            el.eyelid.addEventListener('click', (e) => {
+                console.log('眼睑点击事件触发');
+                e.stopPropagation();
+                if (state.step === 2 && !state.checks.eyelid) {
+                    console.log('眼睑检查成功');
+                    state.checks.eyelid = true;
+                    el.eyelid.style.backgroundColor = '#28A745';
+                    utils.updateScore(5, '眼睑检查完成（瞳孔散大）');
+                    utils.showAlert('info', '眼睑检查', '瞳孔散大，对光无反应');
+                    el.nextStep.disabled = !utils.checkComplete();
+                    saveState();
+                }
+            });
+            
+            el.chestCheck.addEventListener('click', (e) => {
+                console.log('胸部检查点击事件触发');
+                e.stopPropagation();
+                e.preventDefault();
+                if (state.step === 2 && !state.checks.chestCheck) {
+                    console.log('胸部检查成功');
+                    state.checks.chestCheck = true;
+                    el.chestCheck.style.backgroundColor = '#28A745';
+                    utils.updateScore(5, '胸部检查完成（无呼吸）');
+                    utils.showAlert('info', '胸部检查', '无自主呼吸，胸廓无起伏');
+                    el.nextStep.disabled = !utils.checkComplete();
+                    saveState();
+                }
+            });
+            
+            el.aed.addEventListener('click', () => {
+                console.log('AED点击事件触发');
+                if (state.aedArrived) {
+                    el.aed.style.opacity = '0.5';
+                    utils.showAlert('success', '除颤完成', '已成功除颤，请继续CPR按压直至患者恢复');
+                    utils.updateScore(10, 'AED除颤操作完成');
+                }
+            });
+            
+            el.wire.addEventListener('click', () => {
+                console.log('电线点击事件触发');
+                if (!state.wireRemoved) {
+                    utils.showAlert('error', '危险操作', '禁止直接触碰高压电线，会导致触电！');
+                    utils.updateScore(-10, '危险操作扣分项');
+                }
+            });
+            
+            el.alertOk.addEventListener('click', utils.hideAlert);
+            
+            console.log('所有事件监听器已添加');
+        };
+
+        // 初始化
+        const init = () => {
+            console.log('开始初始化...');
+            el.score.textContent = '0 分';
+            el.scoreBar.style.width = '0%';
+            utils.switchStep(1);
+            utils.initDrag();
+            initEvents();
+            
+            // 倒计时
+            setInterval(() => {
+                state.timer--;
+                const mins = Math.floor(state.timer / 60);
+                const secs = state.timer % 60;
+                el.timer.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                
+                if (state.timer <= 0 && !(state.step === 3 && state.cprCount >= 10 && state.aedArrived)) {
+                    utils.showAlert('error', '时间截止', '未在规定时间内完成急救流程，请重新练习');
+                }
+            }, 1000);
+            
+            console.log('初始化完成');
+        };
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
